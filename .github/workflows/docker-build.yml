@@ -1,42 +1,48 @@
-name: Docker Build and Push
+name: Helm Chart Publish (OCI)
 
 on:
   push:
     branches: 
       - '**'
     paths:
-      - 'Chart.yaml' # Scatta quando aggiorni la versione qui
+      - 'Chart.yaml' # Scatta solo quando aggiorni la versione del Chart
 
 jobs:
-  build-and-push:
+  publish-chart:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 1. Estrae la appVersion dal file Chart.yaml nella root
+      # 1. Estrazione versione dal Chart.yaml
       - name: Get version from Chart.yaml
         id: get_version
         run: |
-          # Estrae il valore di appVersion eliminando spazi e virgolette
-          VERSION=$(grep '^appVersion:' Chart.yaml | awk '{print $2}' | tr -d '"' | tr -d "'")
-          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          VERSION=$(grep '^version:' Chart.yaml | awk '{print $2}' | tr -d '"' | tr -d "'")
+          echo "CHART_VERSION=$VERSION" >> $GITHUB_ENV
           echo "Versione individuata: $VERSION"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      # 2. Installazione Helm
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'latest'
 
+      # 3. Login al registro (Docker Hub usa registry-1.docker.io per OCI)
       - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | helm registry login registry-1.docker.io \
+            --username ${{ secrets.DOCKERHUB_USERNAME }} \
+            --password-stdin
 
-      # 2. Build e Push con il nuovo nome immagine
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: |
-            benettonelia/pantry-graphql-webapi-helm-chart:${{ env.APP_VERSION }}
+      # 4. Packaging del Chart
+      # Questo crea un file .tgz usando la versione definita nel file
+      - name: Package Helm Chart
+        run: |
+          helm package .
+
+      # 5. Push del Chart come artefatto OCI
+      # Nota: Il nome del repository deve essere tutto minuscolo per gli standard Docker
+      - name: Push Chart to Docker Hub
+        run: |
+          helm push pantry-graphql-webapi-helm-chart-${{ env.CHART_VERSION }}.tgz oci://registry-1.docker.io/${{ secrets.DOCKERHUB_USERNAME }}
