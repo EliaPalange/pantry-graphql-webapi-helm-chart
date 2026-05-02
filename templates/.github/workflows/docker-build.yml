@@ -1,0 +1,42 @@
+name: Docker Build and Push
+
+on:
+  push:
+    branches: 
+      - '**'
+    paths:
+      - 'Chart.yaml' # Scatta quando aggiorni la versione qui
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 1. Estrae la appVersion dal file Chart.yaml nella root
+      - name: Get version from Chart.yaml
+        id: get_version
+        run: |
+          # Estrae il valore di appVersion eliminando spazi e virgolette
+          VERSION=$(grep '^appVersion:' Chart.yaml | awk '{print $2}' | tr -d '"' | tr -d "'")
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Versione individuata: $VERSION"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 2. Build e Push con il nuovo nome immagine
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            benettonelia/pantry-graphql-webapi-helm-chart:${{ env.APP_VERSION }}

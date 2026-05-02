@@ -7,11 +7,20 @@ replicaCount: 1
 
 # This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
 image:
-  repository: benettonelia/pantry-webapi-graphql
+  repository: benettonelia/pantry-graphql-webapi
   # This sets the pull policy for images.
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "9.9.9-dev-1.3"
+  tag: "9.9.9-dev-1.6"
+
+env:
+  DB_PORT: "5432"
+  DB_NAME: "pantry_db"
+  LOG_LEVEL: "debug"
+  PORT: "8080"
+
+secretEnv:
+  #DATABASE_URL: "postgres://postgres:console@postgres-svc.database.svc.cluster.local:5432/pantry_db?sslmode=disable"
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
